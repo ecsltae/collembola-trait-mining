@@ -251,11 +251,14 @@ GUILD_KEYWORDS = {
     "algivore":    ["alga", "algae", "diatom", "cyanobacteri", "microalga", "biofilm"],
     "herbivore":   ["plant root", "root hair", "pollen", "seed", "moss", "lichen",
                     "liverwort", "bryophyte", "plant tissue", "vascular plant", "lettuce",
-                    "plant material", "leaf tissue"],
+                    "plant material", "leaf tissue", "root exudate"],
     "predator":    ["prey on", "preys on", "preying on", "predat", "hunt", "nematode",
                     "rotifer", "protozoa", "tardigrade", "enchytraeid"],
     "detritivore": ["detritus", "decompos", "organic matter", "humus", "carrion",
-                    "dead plant", "dead wood", "decaying"],
+                    "dead plant", "dead wood", "decaying",
+                    # litter as food, not as where it lives ("lives in leaf litter" is habitat)
+                    r"(?:feed\w*|consum\w*|graz\w*|ingest\w*|eat\w*) (?:on |upon )?(?:\w+ ){0,3}"
+                    r"(?:plant |leaf |needle )?litter", "litter feeder", "litter-feeding"],
     "omnivore":    ["omnivor", "generalist", "opportunistic", "mixed diet",
                     "multiple food source", "various food"],
 }
