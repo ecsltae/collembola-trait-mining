@@ -263,12 +263,94 @@ def collection_answers(data: dict) -> list[dict]:
                 "rank_in_collection": i,
                 "answer": a["answer"],
                 "score": a.get("answer_score"),
-                # extractive only: the words just before the span, for the life-stage check
+                # extractive only: the words just before the span, and the taxa the passage
+                # names before it, for the life-stage, body-part and subject checks
                 "context_before": text[max(0, ss - 120):ss] if isinstance(ss, int) else "",
+                **dict(zip(("passage_head", "before_span"),
+                           span_context(doc0.get("passage") or "", text, ss))),
                 "docids": [f"{d['docid']}({d.get('doc_source', '')})"
                            for d in a.get("docs") or [] if d.get("docid")],
             })
     return out
+
+
+# A part's measurement is not the body's: "Head. Length/width: 0.22 mm/0.19 mm".
+_BODY = re.compile(r"\bbody\b|\btotal length|\blength of (?:males|females|adults?|specimens)"
+                   r"|\bholotype|\bparatypes?|\bsize\b", re.I)
+_PART = re.compile(r"\b(?:head|antenna\w*|ant\.|furca|dens|mucro\w*|claws?|ungu\w*|tibiotars\w*|"
+                   r"setae?|sensill\w*|legs?|eyes?|ocell\w*|postantennal|PAO|tooth|teeth|"
+                   r"segments?|abd\.|th\.|tenaculum|ventral tube|spines?|chaet\w*)\b", re.I)
+
+
+def about_a_body_part(cand: dict) -> bool:
+    near = cand.get("context_before", "")[-60:]
+    return not _BODY.search(near) and bool(_PART.search(near))
+
+
+# Whose size is it? Phrase search returns every document that mentions the species, and
+# most of them describe another one: a treatment of Australonura wellingtonia that cites
+# Bilobella braunerae in its diagnosis gave B. braunerae (and two other species) its
+# "2.63-3.44 mm". Of 15 random sizes stored by the 1 December dev run, 10 belonged to
+# another species, 1 was a head length, 3 were right and 1 could not be told. So:
+#   a passage that opens with a treatment title (binomial, then an author or "sp. nov.")
+#     is about that species: keep the size only if it is the target;
+#   otherwise, a species described as new before the span ("X y sp. nov.") is the subject:
+#     keep the size only if it is the target, whatever congeners its diagnosis compares;
+#   otherwise the target must be named in the 4,000 characters before the span, with no
+#     other taxon of a known genus (or abbreviated binomial) named after it.
+_TITLE = re.compile(r"^\W*([A-Z][a-z]+)\s+([a-z]{3,})\b(?=[\s,.;]*(?:[A-Z(\u00C0-\u017F]|sp\.|n\.|nov|var\.|ssp\.|subsp\.|$))")
+_MENTION = re.compile(r"\b([A-Z][a-z]{2,})\s+([a-z]{3,})\b|\b([A-Z])\.\s?([a-z]{3,})\b")
+SUBJECT_WINDOW = 4000
+_DESCRIBED = re.compile(r"\b([A-Z][a-z]+|[A-Z]\.)\s*([a-z]{3,})\s*,?\s*"
+                        r"(?:sp\.?\s*nov|n\.\s*sp\b|sp\.\s*n\b|gen\.\s*(?:et|&)\s*sp\.\s*nov)")
+_KNOWN_GENERA: Optional[set] = None
+
+
+def known_genera() -> set:
+    global _KNOWN_GENERA
+    if _KNOWN_GENERA is None:
+        path = Path(__file__).resolve().parent.parent / "collembola_species_traits_v4.csv"
+        try:
+            _KNOWN_GENERA = {r["genus"] for r in csv.DictReader(open(path, encoding="utf-8"))}
+        except OSError:
+            _KNOWN_GENERA = set()
+    return _KNOWN_GENERA
+
+
+def span_context(passage: str, doc_text: str, snippet_start) -> tuple[str, str]:
+    """(start of the passage, the SUBJECT_WINDOW characters before the span)."""
+    if not passage or not doc_text or not isinstance(snippet_start, int):
+        return "", ""
+    at = passage.find(doc_text.strip()[:200])
+    if at < 0:
+        return passage[:120], ""
+    span = at + snippet_start
+    return passage[:120], passage[max(0, span - SUBJECT_WINDOW):span]
+
+
+def _is_target(genus: str, epithet: str, species: str) -> bool:
+    g, e = species.split(" ", 1)
+    return epithet == e and (genus == g or genus.rstrip(".") == g[0])
+
+
+def about_another_taxon(cand: dict, species: str) -> bool:
+    m = _TITLE.match(cand.get("passage_head") or "")
+    if m:
+        return not _is_target(m.group(1), m.group(2), species)
+    before = cand.get("before_span") or ""
+    described = list(_DESCRIBED.finditer(before))
+    if described:
+        return not _is_target(described[-1].group(1), described[-1].group(2), species)
+    g, e = species.split(" ", 1)
+    hits = list(re.finditer(rf"\b(?:{re.escape(g)}|{re.escape(g[0])}\.)\s*{re.escape(e)}\b", before))
+    if not hits:
+        return True                       # the target is not named near the value
+    genera = known_genera() | {g}
+    for mm in _MENTION.finditer(before[hits[-1].end():]):
+        mg, me = (mm.group(1), mm.group(2)) if mm.group(1) else (mm.group(3) + ".", mm.group(4))
+        if (mg.endswith(".") or mg in genera) and not _is_target(mg, me, species):
+            return True
+    return False
 
 
 def about_a_life_stage(cand: dict) -> bool:
@@ -297,7 +379,8 @@ def choose_answer(trait_key: str, cands: list[dict], species: str) -> Optional[d
         return None
     if trait_key == "size":
         sized = [c for c in cands if (c["score"] or 0.0) >= MIN_SIZE_SCORE
-                 and not about_a_life_stage(c)
+                 and not about_a_life_stage(c) and not about_a_body_part(c)
+                 and not about_another_taxon(c, species)
                  and tx.extract_body_size(c["answer"], species)["range_mm"]]
         return max(sized, key=lambda c: c["score"] or 0.0) if sized else None
     tops = [c for c in cands if c["rank_in_collection"] == 0]
@@ -455,6 +538,8 @@ def main() -> None:
             if not ckpt.exists():
                 continue
             rec = json.loads(ckpt.read_text())
+            for k in QUESTIONS:   # a trait not asked yet (--traits) is written empty
+                rec.setdefault(k, {"answer": "", "source_docids": "", "n_ontarget": 0})
             tg_texts = [rec["trophic"]["answer"]]
             guilds = infer_guilds(tg_texts)
             size = extract_body_size(rec["size"]["answer"])
