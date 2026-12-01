@@ -622,6 +622,11 @@ _CAVE_WATER = re.compile(
     r"\b(?:pools?|water|streams?|lakes?)\b[^.;]{0,30}\b(?:in|within|inside|of) (?:the )?caves?"
     r"|\bcaves? with (?:\w+ )?(?:water ?)?(?:pools?|streams?|lakes?)|\bcave (?:pools?|streams?|lakes?)"
     r"|\bsubterranean (?:waters?|pools?|streams?|lakes?)", re.I)
+# A sentence set in a cave whose only water is a pool or puddle: the pool is in the cave
+# ("found ... in deeper parts of the caves, primarily on the surface of water pools").
+_CAVE_WORD = re.compile(r"\b(?:caves?|cavern\w*|subterranean|hypogean|troglo\w*)\b", re.I)
+_POOL_ONLY = re.compile(r"\b(?:water )?(?:pools?|puddles?)\b", re.I)
+_OPEN_WATER = re.compile(r"\b(?:rivers?|streams?|lakes?|ponds?|freshwater)\b", re.I)
 
 # The shore of a lake, pond or river is the littoral zone of an inland water body (EUNIS C3),
 # not the sea coast. "Lake shore" was being classed B coastal through the word "shore".
@@ -683,7 +688,8 @@ def _macro_in(text: str) -> list[str]:
         found = [h for h in found if h not in ("B_coastal", "A_marine")]
         if "C_inland_water" not in found:
             found.append("C_inland_water")
-    if _CAVE_WATER.search(text):
+    if _CAVE_WATER.search(text) or (_CAVE_WORD.search(text) and _POOL_ONLY.search(text)
+                                     and not _OPEN_WATER.search(text)):
         found = [h for h in found if h != "C_inland_water"]
         if "H_cave_ice_scree" not in found:
             found.append("H_cave_ice_scree")

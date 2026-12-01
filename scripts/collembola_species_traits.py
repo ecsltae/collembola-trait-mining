@@ -221,6 +221,12 @@ QA_MODE = {"trophic": "generative", "size": "extractive", "habitat": "generative
 # kept without it scored 0.0008, and the one size read from a treatment that states none,
 # 0.001.
 MIN_SIZE_SCORE = 0.005
+# A size given for a juvenile, an egg or an instar is not the species' body size. The span
+# alone ("1.0 mm") cannot tell; the words just before it can ("a juvenile individual on
+# the left (1.0 mm in length", Folsomia candida, dev audit 2026-12-01).
+LIFE_STAGE = re.compile(
+    r"\b(?:juveniles?|sub-?adults?|larva[el]?|instars?|hatchlings?|newly hatched|eggs?|neonates?)\b",
+    re.I)
 
 
 def phrase_search_ids(binomial: str, trait_key: str, n: int = 6) -> list[str]:
@@ -250,15 +256,28 @@ def collection_answers(data: dict) -> list[dict]:
         for i, a in enumerate(cr.get("answers") or []):
             if not a.get("answer"):
                 continue
+            doc0 = (a.get("docs") or [{}])[0]
+            text, ss = doc0.get("doc_text") or "", doc0.get("snippet_start")
             out.append({
                 "collection": cr.get("collection") or "",
                 "rank_in_collection": i,
                 "answer": a["answer"],
                 "score": a.get("answer_score"),
+                # extractive only: the words just before the span, for the life-stage check
+                "context_before": text[max(0, ss - 120):ss] if isinstance(ss, int) else "",
                 "docids": [f"{d['docid']}({d.get('doc_source', '')})"
                            for d in a.get("docs") or [] if d.get("docid")],
             })
     return out
+
+
+def about_a_life_stage(cand: dict) -> bool:
+    """The span's value is given for a juvenile, egg or instar: the clause right before the
+    span, or the span's own words before its first number, name one. Only that clause: a
+    "1 juvenile" in the material-examined line above "Body length:" says nothing."""
+    clause = re.split(r"[.\n:;]", cand.get("context_before", ""))[-1]
+    lead = re.split(r"\d", cand["answer"], maxsplit=1)[0]
+    return bool(LIFE_STAGE.search(clause + " " + lead))
 
 
 def choose_answer(trait_key: str, cands: list[dict], species: str) -> Optional[dict]:
@@ -278,6 +297,7 @@ def choose_answer(trait_key: str, cands: list[dict], species: str) -> Optional[d
         return None
     if trait_key == "size":
         sized = [c for c in cands if (c["score"] or 0.0) >= MIN_SIZE_SCORE
+                 and not about_a_life_stage(c)
                  and tx.extract_body_size(c["answer"], species)["range_mm"]]
         return max(sized, key=lambda c: c["score"] or 0.0) if sized else None
     tops = [c for c in cands if c["rank_in_collection"] == 0]
@@ -354,6 +374,10 @@ def main() -> None:
     ap.add_argument("--taxid-cache", default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--delay", type=float, default=0.4)
+    ap.add_argument("--traits", default="trophic,size,habitat",
+                    help="traits to ask; the others are left as they are in the checkpoint")
+    ap.add_argument("--redo", default="",
+                    help="traits to ask again even when the checkpoint already has them")
     args = ap.parse_args()
 
     ckpt_dir = Path(args.checkpoint_dir)
@@ -376,24 +400,39 @@ def main() -> None:
         "habitat": "What is the habitat of {sp}?",
     }
 
+    wanted = [k for k in args.traits.split(",") if k]
+    redo = {k for k in args.redo.split(",") if k}
+    try:   # which service answered, kept with every trait it answers
+        health = requests.get(f"{args.api.rstrip('/')}/health", timeout=20).json()
+        service = {"api": args.api, "commit": (health.get("commit") or "")[:7],
+                   "generative_model": (health.get("config") or {}).get("generative_model", "")}
+    except Exception:
+        service = {"api": args.api}
+    print(f"Service: {service}\n")
+
     for i, entry in enumerate(species, 1):
         sp = entry["species"]
         ckpt = ckpt_dir / (sp.replace(" ", "_").replace("/", "_") + ".json")
-        if ckpt.exists():
+        rec = json.loads(ckpt.read_text()) if ckpt.exists() else dict(entry)
+        todo = [k for k in wanted
+                if k in redo or not rec.get(k) or rec[k].get("error")]
+        if not todo:
             print(f"  [{i:3d}/{len(species)}] {sp} — checkpoint")
             continue
 
-        print(f"  [{i:3d}/{len(species)}] {sp} ...", end="", flush=True)
-        rec = dict(entry)
-        rec["taxid_info"] = resolve_taxid(sp, taxid_cache)
-        taxid_cache_path.write_text(json.dumps(taxid_cache))
-        for key, tmpl in QUESTIONS.items():
+        print(f"  [{i:3d}/{len(species)}] {sp} {','.join(todo)} ...", end="", flush=True)
+        if "taxid_info" not in rec:
+            rec["taxid_info"] = resolve_taxid(sp, taxid_cache)
+            taxid_cache_path.write_text(json.dumps(taxid_cache))
+        for key in todo:
             ids = phrase_search_ids(sp, key)
-            rec[key] = query_qa_docrefs(tmpl.format(sp=sp), ids, args.api, key, sp)
+            rec[key] = query_qa_docrefs(QUESTIONS[key].format(sp=sp), ids, args.api, key, sp)
+            rec[key]["service"] = service
+            ckpt.write_text(json.dumps(rec))     # after every trait: a crash loses one call
             time.sleep(args.delay)
-        ckpt.write_text(json.dumps(rec))
-        ont = "/".join(str(rec[k]["n_ontarget"]) for k in QUESTIONS)
-        print(f" done (on-target tg/sz/hab: {ont}, taxid:{rec['taxid_info']['taxid'] or '-'})")
+        ont = "/".join(str(rec[k]["n_ontarget"]) for k in todo)
+        errs = [k for k in todo if rec[k].get("error")]
+        print(f" done (docs {ont}{', ERROR ' + ','.join(errs) if errs else ''})")
 
     # ---- assemble master CSV from checkpoints ----
     print("\nAssembling master CSV ...")
