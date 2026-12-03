@@ -67,10 +67,14 @@ def _any(patterns: list[str]) -> re.Pattern:
 # The answer says the information is absent. Anything after this in the same answer is
 # reconstruction by the model, not a claim from the literature.
 ABSENCE = _any([
-    r"no (?:explicit |specific |direct |detailed )?(?:mention|information|data|evidence|details?|reference|measurements?)",
+    r"no (?:explicit |specific |direct |detailed |general )?(?:mention|information|data|evidence|details?|reference|measurements?)",
     r"not (?:explicitly |specifically |directly )?(?:mentioned|stated|reported|described|provided|available|specified|detailed|given)",
     r"remains? (?:undocumented|unknown|unclear|unspecified)",
     r"(?:does|do) not (?:mention|provide|specify|describe|report|contain|include|indicate)",
+    r"(?:does|do|did) not (?:state|say) (?:what|which|how|whether)",
+    r"without (?:mentioning|stating|describing|specifying) (?:what|which|how|any)",
+    r"\bnone (?:of (?:them|these|the sources|the documents|the texts|the studies) )?(?:mentions?|states?|describes?|provides?|specif\w+)",
+    r"(?:unrelated|not related|irrelevant) to (?:the |its |their )?(?:diet|feeding|habitat)",
     r"(?:is|are) (?:lacking|absent|not documented)",
     r"cannot be (?:determined|confirmed|established)",
     r"without (?:additional|direct|specific) (?:data|measurement|information)",
@@ -136,7 +140,9 @@ GENERIC_SUBJECT = _any([
 # eats fungi; it limits the claim, it does not withdraw it. A true denial carries no such
 # qualifier: "no direct mention of specific food items consumed by Isotoma anglicana itself".
 SCOPE_CAVEAT = _any([
-    r"\bother (?:\w+ ){0,2}(?:food|dietary|diet|feeding|prey|resources?|sources?|items?|"
+    # "other sources" alone means other documents ("The other sources discuss yeast"), so a
+    # source or item must be a food one ("other food sources", "other sources of food").
+    r"\bother (?:\w+ ){0,2}(?:food|dietary|diet|feeding|prey|resources?|"
     r"seasons?|habitats?|substrates?|measurements?)",
     r"\bbeyond\b", r"\badditional (?:\w+ ){0,2}(?:food|dietary|diet|sources?|items?|habitats?)",
     r"\bapart from\b", r"\bbesides\b", r"\bexcept\b",
@@ -267,7 +273,7 @@ _GUILD_PAT = {g: [re.compile(k, re.I) for k in ks] for g, ks in GUILD_KEYWORDS.i
 # Verbs that make a sentence an actual statement about diet.
 _DIET_VERB = _any([
     r"\bfeed(?:s|ing)? (?:on|upon)\b", r"\bfeeds\b", r"\bdiet\b", r"\bconsum(?:e|es|ed|ption)\b",
-    r"\bingest\w*\b", r"\bgraz(?:e|es|ing)\b", r"\bgut content\w*\b", r"\bstable isotope\w*\b",
+    r"\bingest\w*\b", r"\bgraz(?:e|es|ed|ing)\b", r"\bgut content\w*\b", r"\bstable isotope\w*\b",
     r"\bfeeder\b", r"\btrophic (?:niche|level|position)\b", r"\bfood (?:source|resource)\w*\b",
     r"\bnutrition\w*\b", r"\bfed\b", r"\bpredat\w*\b", r"\bprey\w*\b", r"\bmycophag\w*\b",
 ])

@@ -82,20 +82,36 @@ _COMPILED: dict[str, list[re.Pattern]] = {
     for guild, kws in GUILD_KEYWORDS.items()
 }
 
-def infer_guilds(texts: list[str]) -> list[str]:
+def infer_guilds(texts: list[str], genus: str = "") -> list[str]:
     """
     Score each guild against a list of text fragments, sentence by sentence.
 
     Sentences saying the diet is not stated are skipped, and a sentence in which the taxon is
     the prey ("preyed upon by", "a food source for spiders") cannot contribute the predator
-    guild (D10.3 action P16, as the species extractor already does).
+    guild (D10.3 action P16, as the species extractor already does). Only a sentence about
+    feeding counts (feeds, grazes, ingests, preys, gut content, ...): "collected from
+    decomposing organic matter" or "wet moss along mountain streams" describe where the
+    animals live, and gave 6 of 12 sampled genera an unstated guild (dev run, 3 Dec 2026).
     Returns guilds with ≥1 keyword hit, sorted by hit count descending.
     If nothing matches, returns ["unknown"].
     """
-    from trait_extraction_v5 import PREY_OF, is_denial, sentences
+    from trait_extraction_v5 import GENERIC_SUBJECT, PREY_OF, _DIET_VERB, is_denial, sentences
+    names_genus = (re.compile(rf"\b{re.escape(genus)}\b|\b{re.escape(genus[0])}\.\s*[a-z]{{3,}}")
+                   if genus else None)
+    family = re.compile(r"\b[A-Z][a-z]+idae\b|\b(?:family|order|class) [A-Z][a-z]+")
     scores: dict[str, int] = {g: 0 for g in GUILD_KEYWORDS}
     for sent in sentences(" ".join(t for t in texts if t)):
-        if is_denial(sent, scope_aware=True):
+        if is_denial(sent, scope_aware=True) or not _DIET_VERB.search(sent):
+            continue
+        # "most Collembola feed on fungi", "members of the family Hydrophilidae": not this genus
+        if names_genus and not names_genus.search(sent) and (
+                GENERIC_SUBJECT.search(sent) or family.search(sent)):
+            continue
+        # named only in a classification aside: "(the order to which Sminthurinus belongs)",
+        # "family Hydrophilidae (which includes the subfamily Sphaeridiinae, to which
+        # Sphaeridia belongs)" (a beetle genus of the same name)
+        if (GENERIC_SUBJECT.search(sent) or family.search(sent)) and re.search(
+                r"\bto which\b[^.]{0,60}\bbelongs?\b|\bwhich includes\b", sent):
             continue
         low = sent.lower()
         for guild, patterns in _COMPILED.items():
@@ -153,7 +169,7 @@ def load_bold_csv(csv_path: str) -> tuple[list[dict], list[dict]]:
 # BioMoQA-RAG query
 # ---------------------------------------------------------------------------
 
-def query_biomoqa(genus: str, api_url: str, timeout: int = 60) -> Optional[dict]:
+def query_biomoqa(genus: str, api_url: str, timeout: int = 300) -> Optional[dict]:
     url = f"{api_url.rstrip('/')}/qa"
     payload = {
         "question": f"What does {genus} feed on?",
@@ -163,18 +179,31 @@ def query_biomoqa(genus: str, api_url: str, timeout: int = 60) -> Optional[dict]
     try:
         resp = requests.post(url, json=payload, timeout=timeout)
         resp.raise_for_status()
-        return resp.json()
+        data = resp.json()
+        if data.get("error"):
+            raise RuntimeError(data["error"])
+        return data
     except Exception as exc:
         print(f"  [ERROR] BioMoQA-RAG query failed for {genus}: {exc}", file=sys.stderr)
         return None
 
 
 def parse_biomoqa_response(data: dict) -> dict:
+    """The answer the genus is read from: the first collection answer, in the service's
+    ranking, that does not say the diet is not stated (as the species pipeline does, D10.3
+    P18); every collection's answer is kept."""
+    from trait_extraction_v5 import answer_denies
     best_answer = ""
     best_score = -1.0
     best_collection = ""
     all_docids: list[str] = []
     all_passages: list[str] = []
+    by_collection = [{"collection": c.get("collection", ""),
+                      "answer": ((c.get("answers") or [{}])[0].get("answer") or "")}
+                     for c in data.get("collection_results") or []]
+    plain = [c for c in by_collection if c["answer"] and not answer_denies(c["answer"], scope_aware=True)]
+    if plain:
+        best_answer, best_collection, best_score = plain[0]["answer"], plain[0]["collection"], 0.0
 
     for col_result in data.get("collection_results") or []:
         collection = col_result.get("collection", "")
@@ -204,6 +233,7 @@ def parse_biomoqa_response(data: dict) -> dict:
         "qa_source_docids": "|".join(dict.fromkeys(all_docids)),
         "n_docs_retrieved": len(all_passages),
         "passages": all_passages,
+        "answers_by_collection": by_collection,
     }
 
 
@@ -318,8 +348,9 @@ def main() -> None:
             "qa_source_docids": "", "n_docs_retrieved": 0, "passages": [],
         }
         qa_results[genus] = parsed
-        with open(ckpt, "w") as fh:
-            json.dump(parsed, fh)
+        if raw:   # a failed call is asked again on the next run, not stored as "no answer"
+            with open(ckpt, "w") as fh:
+                json.dump(parsed, fh)
         status = "OK" if parsed["qa_has_answer"] else "no answer"
         print(f" {status} ({parsed['n_docs_retrieved']} docs)")
         time.sleep(args.delay)
@@ -353,7 +384,7 @@ def main() -> None:
         genus = entry["genus"]
         qa = qa_results[genus]
         texts = [qa.get("qa_answer") or ""] + (interaction_sentences.get(genus) or [])
-        guilds = infer_guilds(texts)
+        guilds = infer_guilds(texts, genus)
         guild_map[genus] = guilds
         print(f"  {genus:20s} → {', '.join(guilds)}")
 
