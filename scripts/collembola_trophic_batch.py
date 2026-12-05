@@ -98,10 +98,20 @@ def infer_guilds(texts: list[str], genus: str = "") -> list[str]:
     from trait_extraction_v5 import GENERIC_SUBJECT, PREY_OF, _DIET_VERB, is_denial, sentences
     names_genus = (re.compile(rf"\b{re.escape(genus)}\b|\b{re.escape(genus[0])}\.\s*[a-z]{{3,}}")
                    if genus else None)
-    family = re.compile(r"\b[A-Z][a-z]+idae\b|\b(?:family|order|class) [A-Z][a-z]+")
+    family = re.compile(r"\b[A-Z][a-z]+(?:idae|inae|ini)\b|\b(?:family|subfamily|tribe|order|class) [A-Z][a-z]+")
+    # An answer that opens by saying the genus' diet is unknown: a later sentence counts
+    # only when it names one of the genus' species and says what it eats ("However, the
+    # species Agrenia bidenticulata grazed on terrestrial biofilm"). Otherwise the rest of
+    # such an answer is habitat ("collected among dead needles") or about other organisms.
+    species_of_genus = (re.compile(rf"\b(?:{re.escape(genus)}|{re.escape(genus[0])}\.)\s*[a-z]{{3,}}\b")
+                        if genus else None)
+    all_sents = sentences(" ".join(t for t in texts if t))
+    opens_denied = bool(all_sents) and is_denial(all_sents[0], scope_aware=True)
     scores: dict[str, int] = {g: 0 for g in GUILD_KEYWORDS}
-    for sent in sentences(" ".join(t for t in texts if t)):
+    for sent in all_sents:
         if is_denial(sent, scope_aware=True) or not _DIET_VERB.search(sent):
+            continue
+        if opens_denied and species_of_genus and not species_of_genus.search(sent):
             continue
         # "most Collembola feed on fungi", "members of the family Hydrophilidae": not this genus
         if names_genus and not names_genus.search(sent) and (
