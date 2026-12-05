@@ -6,7 +6,7 @@ Species questions go the way collembola_species_traits.py asks them: phrase sear
 binomial, then POST /qa with doc_refs, the reader per trait (QA_MODE). Genus-level trophic
 questions go the way collembola_trophic_batch.py asks them: POST /qa with the service's own
 retrieval. Benchmarks are read from a checkout of
-https://github.com/savvas-paragkamian/kybele-d103-evaluation (data/benchmark_*.csv).
+https://github.com/steninidak/kybele-d103-evaluation (data/benchmark_*.csv).
 
 Resumable: a question already in the output with no error is not asked again.
 
