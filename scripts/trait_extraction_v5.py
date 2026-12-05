@@ -276,6 +276,7 @@ _DIET_VERB = _any([
     r"\bingest\w*\b", r"\bgraz(?:e|es|ed|ing)\b", r"\bgut content\w*\b", r"\bstable isotope\w*\b",
     r"\bfeeder\b", r"\btrophic (?:niche|level|position)\b", r"\bfood (?:source|resource)\w*\b",
     r"\bnutrition\w*\b", r"\bfed\b", r"\bpredat\w*\b", r"\bprey\w*\b", r"\bmycophag\w*\b",
+    r"\b(?:food|feeding|dietary) preferences?\b", r"\bpreference for\b",
 ])
 
 

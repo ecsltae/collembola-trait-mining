@@ -188,10 +188,12 @@ def query_biomoqa(genus: str, api_url: str, timeout: int = 300) -> Optional[dict
         return None
 
 
-def parse_biomoqa_response(data: dict) -> dict:
+def parse_biomoqa_response(data: dict, genus: str = "") -> dict:
     """The answer the genus is read from: the first collection answer, in the service's
-    ranking, that does not say the diet is not stated (as the species pipeline does, D10.3
-    P18); every collection's answer is kept."""
+    ranking, that gives the genus a guild; else the first that does not say the diet is not
+    stated (D10.3 P18); every collection's answer is kept. A genus answer usually opens with
+    "no information on the genus in general" and then states a species' diet ("A.
+    bidenticulata grazed on terrestrial biofilm"), so "not denying" alone kept none."""
     from trait_extraction_v5 import answer_denies
     best_answer = ""
     best_score = -1.0
@@ -201,7 +203,9 @@ def parse_biomoqa_response(data: dict) -> dict:
     by_collection = [{"collection": c.get("collection", ""),
                       "answer": ((c.get("answers") or [{}])[0].get("answer") or "")}
                      for c in data.get("collection_results") or []]
-    plain = [c for c in by_collection if c["answer"] and not answer_denies(c["answer"], scope_aware=True)]
+    plain = [c for c in by_collection if c["answer"] and infer_guilds([c["answer"]], genus) != ["unknown"]]
+    plain = plain or [c for c in by_collection
+                      if c["answer"] and not answer_denies(c["answer"], scope_aware=True)]
     if plain:
         best_answer, best_collection, best_score = plain[0]["answer"], plain[0]["collection"], 0.0
 
@@ -338,12 +342,19 @@ def main() -> None:
         if ckpt.exists():
             with open(ckpt) as fh:
                 qa_results[genus] = json.load(fh)
+            stored = qa_results[genus].get("answers_by_collection")
+            if stored:   # choose again with the current rule, without asking again
+                again = parse_biomoqa_response(
+                    {"collection_results": [{"collection": c["collection"], "answers": [{"answer": c["answer"]}]}
+                                            for c in stored]}, genus)
+                for k in ("qa_has_answer", "qa_answer", "qa_best_collection"):
+                    qa_results[genus][k] = again[k]
             print(f"  [{i:3d}/{len(genera)}] {genus} — checkpoint")
             continue
 
         print(f"  [{i:3d}/{len(genera)}] {genus} ...", end="", flush=True)
         raw = query_biomoqa(genus, args.api)
-        parsed = parse_biomoqa_response(raw) if raw else {
+        parsed = parse_biomoqa_response(raw, genus) if raw else {
             "qa_has_answer": False, "qa_answer": "", "qa_best_collection": "",
             "qa_source_docids": "", "n_docs_retrieved": 0, "passages": [],
         }
