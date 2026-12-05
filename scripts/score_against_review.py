@@ -76,6 +76,19 @@ def run(version: str, ck: dict, trait: str, species: str) -> tuple[str, str, str
     return "|".join(r["eunis"] + r["microhabitat"]), r["note"], r["evidence_type"]
 
 
+def from_table(row: dict, trait: str) -> tuple[str, str, str]:
+    """(primary value, note, evidence type) as a built table stores them."""
+    if trait == "trophic_guild":
+        return row["trophic_guild"], row["trophic_note"], row["trophic_evidence_type"]
+    if trait == "body_size":
+        return row["body_size_mm"], row["body_size_note"], ""
+    return ("|".join(x for x in (row["habitat_eunis"], row["microhabitat"]) if x),
+            row["habitat_note"], row["habitat_evidence_type"])
+
+
+TABLE: dict = {}
+
+
 def score(gold_path: str, version: str, ck_dir: Path, verbose: bool) -> tuple[int, int, int]:
     gold = list(csv.DictReader(open(gold_path)))
     per_class: dict[str, Counter] = {}
@@ -83,10 +96,15 @@ def score(gold_path: str, version: str, ck_dir: Path, verbose: bool) -> tuple[in
 
     for row in gold:
         sp, trait = row["species"], row["trait"]
-        path = ck_dir / (sp.replace(" ", "_") + ".json")
-        if not path.exists():
-            continue
-        new, note, ev = run(version, json.loads(path.read_text()), trait, sp)
+        if TABLE:
+            if sp not in TABLE:
+                continue
+            new, note, ev = from_table(TABLE[sp], trait)
+        else:
+            path = ck_dir / (sp.replace(" ", "_") + ".json")
+            if not path.exists():
+                continue
+            new, note, ev = run(version, json.loads(path.read_text()), trait, sp)
         verdict, exp = row["verdict"], row["expected_value"]
 
         bad = toks(row["current_value"], trait) - toks(exp, trait)
@@ -140,7 +158,10 @@ def main() -> None:
                     default=["review_adjudication_2026-09.csv", "review_adjudication_2026-10_v3.csv"])
     ap.add_argument("--checkpoints", default="results/checkpoints_species_v2")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--table", default="", help="score a built table (e.g. collembola_species_traits_v5.csv)")
     args = ap.parse_args()
+    if args.table:
+        TABLE.update({r["species"]: r for r in csv.DictReader(open(args.table, encoding="utf-8"))})
     for g in args.gold:
         score(g, args.version, Path(args.checkpoints), args.verbose)
 

@@ -703,9 +703,11 @@ def _macro_in(text: str) -> list[str]:
         found = [h for h in found if h not in ("B_coastal", "A_marine")]
         if "C_inland_water" not in found:
             found.append("C_inland_water")
+    # Water in a cave is both: the curators read "mostly on surface of water pools" in a cave
+    # as cave and freshwater (Megalothorax hipmani, round-2 review), so the cave class is
+    # added and inland water kept.
     if _CAVE_WATER.search(text) or (_CAVE_WORD.search(text) and _POOL_ONLY.search(text)
                                      and not _OPEN_WATER.search(text)):
-        found = [h for h in found if h != "C_inland_water"]
         if "H_cave_ice_scree" not in found:
             found.append("H_cave_ice_scree")
     # A water margin is land. "River bank" also contains "river".

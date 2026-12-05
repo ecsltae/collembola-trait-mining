@@ -5,7 +5,7 @@ A generated answer can state more than its source: a habitat from the paper's st
 diet of the genus, a food the model added. Each value the pipeline reads from an answer is
 checked against the text of the documents that answer cites, fetched again from SIBiLS:
 
-  verified    a word that gave the value (the extractor's own keyword: "fung", "leaf litter",
+  verified    a word of the value's class (the extractor's own keywords: "fung", "leaf litter",
               "cave"...) occurs within WINDOW characters of a mention of the species
               (binomial or "G. epithet") in a cited document, or anywhere in a cited Plazi
               treatment whose title is the species
@@ -103,10 +103,9 @@ def _species_spans(text: str, species: str) -> list[tuple[int, int]]:
 
 def verify_value(trait: str, value: str, answer: str, species: str, docs: list[dict]) -> tuple[bool, str]:
     """Is the value's own wording found near the species in a cited document?"""
-    # the words of the answer that gave this value
-    terms = [p for p in _value_patterns(trait, value) if p.search(answer)]
-    if not terms:
-        terms = _value_patterns(trait, value)
+    # any word of the value's class: the answer may paraphrase its source ("coastal" for a
+    # source saying "littoral"), and the class is what is stored
+    terms = _value_patterns(trait, value)
     for d in docs:
         text = d.get("text") or ""
         if not text:
