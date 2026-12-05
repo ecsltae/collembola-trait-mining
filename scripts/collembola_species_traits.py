@@ -215,7 +215,10 @@ COL_FIELDS = {
 # Reader per trait (D10.3 action P22). On the pipeline's documents the extractive reader
 # found the body size with 100 % precision and 62 % recall, against 38 % for the stored
 # generative answer; for diet and habitat the generative reader is better.
-QA_MODE = {"trophic": "generative", "size": "extractive", "habitat": "generative"}
+QA_MODE = {"trophic": "generative", "size": "extractive", "habitat": "generative",
+           # D10.3 P24: the diet read again by the extractive reader on the same documents;
+           # a guild is stored only when both readers name it (rebuild_traits_v5).
+           "trophic_ext": "extractive"}
 # Extractive spans below this score are not read as a body size. On the 60 D10.3 gold
 # treatments every correct size scored >= 0.0115 with the November reader; the wrong span
 # kept without it scored 0.0008, and the one size read from a treatment that states none,
@@ -236,7 +239,7 @@ def phrase_search_ids(binomial: str, trait_key: str, n: int = 6) -> list[str]:
     for col, fields in COL_FIELDS.items():
         esq = {"query": {"bool": {
             "must":   [{"multi_match": {"query": binomial, "type": "phrase", "fields": fields}}],
-            "should": [{"multi_match": {"query": TRAIT_TERMS[trait_key], "fields": fields}}],
+            "should": [{"multi_match": {"query": TRAIT_TERMS[trait_key.split("_")[0]], "fields": fields}}],
         }}}
         try:
             r = requests.post(SEARCH_URL, params={"col": col, "n": n},
@@ -377,6 +380,11 @@ def choose_answer(trait_key: str, cands: list[dict], species: str) -> Optional[d
     """
     if not cands:
         return None
+    if trait_key == "trophic_ext":
+        # every span is kept in the checkpoint; the agreement is computed on rebuild
+        labelled = [c for c in cands if (c["score"] or 0.0) >= MIN_SIZE_SCORE
+                    and tx._guilds_in(c["answer"])]
+        return max(labelled, key=lambda c: c["score"] or 0.0) if labelled else None
     if trait_key == "size":
         sized = [c for c in cands if (c["score"] or 0.0) >= MIN_SIZE_SCORE
                  and not about_a_life_stage(c) and not about_a_body_part(c)
@@ -479,6 +487,7 @@ def main() -> None:
 
     QUESTIONS = {
         "trophic": "What does {sp} feed on?",
+        "trophic_ext": "What does {sp} feed on?",
         "size":    "What is the body length of {sp}?",
         "habitat": "What is the habitat of {sp}?",
     }

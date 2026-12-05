@@ -52,6 +52,11 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--benchmarks", default="traits,trophic,negatives")
     ap.add_argument("--delay", type=float, default=3.0)
+    ap.add_argument("--diet-reader", choices=["generative", "extractive"], default="generative",
+                    help="extractive: ask only the species diet questions, with the extractive "
+                         "reader (D10.3 P24, both readers on the same documents)")
+    ap.add_argument("--reuse-ids", default="",
+                    help="runs.jsonl of an earlier run: send the same document ids again")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -67,11 +72,20 @@ def main() -> None:
     service = {"api": args.api, "commit": (health.get("commit") or "")[:7],
                "generative_model": (health.get("config") or {}).get("generative_model", "")}
     print(f"service {service}", flush=True)
+    reuse = {}
+    if args.reuse_ids:
+        for line in open(args.reuse_ids, encoding="utf-8"):
+            r = json.loads(line)
+            if r.get("ids") is not None:
+                reuse[r["qid"]] = r["ids"]
 
     for name in args.benchmarks.split(","):
         rows = list(csv.DictReader(open(Path(args.bench) / "data" / f"benchmark_{name}.csv",
                                         encoding="utf-8")))
         todo = [r for r in rows if r["qid"] not in done]
+        if args.diet_reader == "extractive":
+            todo = [r for r in todo if r["question_type"] == "trophic_guild"
+                    and (r.get("taxon_rank") or "species") != "genus"]
         print(f"{name}: {len(rows)} questions, {len(todo)} to ask", flush=True)
         for i, r in enumerate(todo, 1):
             taxon, qt = r["taxon"], r["question_type"]
@@ -81,7 +95,9 @@ def main() -> None:
                 rec["error"] = rec["response"].get("error") or ""
             else:
                 key, tmpl = QUESTIONS[qt]
-                ids = P.phrase_search_ids(taxon, key)
+                if args.diet_reader == "extractive":
+                    key = "trophic_ext"
+                ids = reuse[r["qid"]] if r["qid"] in reuse else P.phrase_search_ids(taxon, key)
                 res = P.query_qa_docrefs(tmpl.format(sp=taxon), ids, args.api, key, taxon)
                 rec = {"path": "species_phrase_docrefs", "ids": ids, "result": res,
                        "error": res.get("error") or ""}

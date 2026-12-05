@@ -194,6 +194,11 @@ _NOT_A_PLACE = {
     "Southern", "Eastern", "Western", "Central", "East", "West", "North", "South",
     "British", "French", "German", "Italian", "Spanish", "Swiss", "Russian", "Chinese",
     "Japanese", "Korean", "Polish", "Czech", "Dutch", "Danish", "Swedish", "Norwegian",
+    # Words that open a line of a taxonomic description ("Body length 1.2 mm" is not a
+    # taxon called "Body length"; found mining Plazi treatments, D10.3 P8).
+    "Body", "Total", "Length", "Size", "Habitus", "Holotype", "Paratype", "Paratypes",
+    "Description", "Redescription", "Diagnosis", "Color", "Colour", "Adult", "Adults",
+    "Female", "Females", "Male", "Males", "Material", "Type", "Maximum", "Average", "Mean",
 }
 
 

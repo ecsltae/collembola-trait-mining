@@ -104,12 +104,22 @@ def main() -> None:
     ap.add_argument("--checkpoints", default="results/checkpoints_species_v2")
     ap.add_argument("--min-records", type=int, default=3)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--table", default="",
+                    help="score the habitat columns of a built table (e.g. collembola_species_traits_v5.csv) "
+                         "instead of re-extracting from checkpoints")
     args = ap.parse_args()
 
     ex = __import__(f"trait_extraction_{args.version}")
     species = [r["species"] for r in csv.DictReader(open(args.traits, encoding="utf-8"))]
     bold = load_bold(Path(args.bold), ex)
-    lit = literature(args.version, species, Path(args.checkpoints), ex)
+    if args.table:
+        tab = {r["species"]: r for r in csv.DictReader(open(args.table, encoding="utf-8"))}
+        split = lambda v: set(filter(None, (v or "").split("|")))
+        lit = {sp: {"macro": split(r.get("habitat_eunis")), "micro": split(r.get("microhabitat")),
+                    "macro_ind": split(r.get("habitat_eunis_indirect"))}
+               for sp, r in tab.items() if sp in set(species)}
+    else:
+        lit = literature(args.version, species, Path(args.checkpoints), ex)
 
     both = [sp for sp in species if sp in lit and lit[sp]["macro"] and bold.get(sp, {}).get("macro")]
     lit_any = sum(1 for sp in species if sp in lit and lit[sp]["macro"])
