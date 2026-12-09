@@ -135,6 +135,16 @@ GENERIC_SUBJECT = _any([
     r"\bmany species\b", r"\bmost species\b", r"\bcommon for\b",
 ])
 
+# The sentence names the species but states what the whole group does: "F. mirabilis is a
+# species of Collembola, which are generally considered detritivores" (Matteo and Paola's
+# 35-species check, December 2026), "Their diet also includes fungi".
+GENERIC_CLAUSE = _any([
+    r"\b(?:collembola(?:ns?)?|springtails?|members of the (?:order|class|family))\b[^.]{0,40}\b"
+    r"(?:generally|typically|usually|commonly|in general|are (?:known|considered) (?:to be|as))\b",
+    r"\bwhich are (?:generally|typically|usually|commonly)\b",
+    r"^\W*their diet\b", r"\bof the order\b", r"\bcharacteristics of the (?:order|group|class)\b",
+])
+
 # A caveat that narrows what was said rather than saying the trait is absent. "There is no
 # mention of other food sources beyond fungi" follows an answer that has just said the species
 # eats fungi; it limits the claim, it does not withdraw it. A true denial carries no such
@@ -241,7 +251,8 @@ def classify(sentence: str, target: str) -> dict:
         "prey_of": bool(PREY_OF.search(sentence)),
         "experimental": bool(EXPERIMENTAL.search(sentence)),
         "co_occurrence": bool(CO_OCCURRENCE.search(sentence)),
-        "generic": bool(GENERIC_SUBJECT.search(sentence)) and not on_target,
+        "generic": (bool(GENERIC_SUBJECT.search(sentence)) and not on_target)
+                   or bool(GENERIC_CLAUSE.search(sentence)),
         "on_target": on_target,
         "other_taxa": others,
         "congeneric": congeneric,

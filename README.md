@@ -60,13 +60,13 @@ with no other taxon after it. Sizes of a head, furca or claw and of juveniles ar
 
 **Claims checked against the source (P7).** Each diet and habitat value is looked up in the
 documents its answer cites, fetched again from SIBiLS. A value not found near the species
-there moves to the indirect column with a note (8 diets, 37 habitats). It catches, for
+there moves to the indirect column with a note (7 diets, 37 habitats). It catches, for
 example, a habitat the answer took from another species' treatment (*Bilobella braunerae*).
 
 **Two readers for diet (P24).** The diet is also read by the extractive reader on the same
 documents. `trophic_guild_agreed` keeps the guilds both readers name, and
 [`results/trophic_readers_disagree_v5.csv`](results/trophic_readers_disagree_v5.csv) lists the
-44 species where they differ, for review. On the 88 D10.3 diet questions this raises the
+42 species where they differ, for review. On the 88 D10.3 diet questions this raises the
 share of diet labels in the gold from 53% to 72% but answers 52 questions instead of 74, at
 the same per-question accuracy (81%), so it is offered as a column, not as the stored diet.
 
@@ -204,7 +204,7 @@ compared.
 
 | | v2 | v3 | v4 | **v5** | v5 indirect |
 |---|---:|---:|---:|---:|---:|
-| Trophic guild | 40 | 15 | 15 | **37** | 80 |
+| Trophic guild | 40 | 15 | 15 | **35** | 82 |
 | Trophic guild, both readers agree | | | | **22** | |
 | Body size (QA) | 27 | 15 | 14 | **40** | |
 | Body size (Plazi treatment) | | | | **32** | |
@@ -232,15 +232,25 @@ scored on the table itself (`score_against_review.py --table`), so the claim che
 | | Round 1 (v2 review, 56 cases) | Round 2 (v3 review, 14 cases) |
 |---|---:|---:|
 | Rejected value no longer assigned, v4 | 49 / 56 (88%) | 12 / 14 (86%) |
-| Rejected value no longer assigned, **v5** | **52 / 56 (93%)** | **12 / 14 (86%)** |
+| Rejected value no longer assigned, **v5** | **54 / 56 (96%)** | **12 / 14 (86%)** |
 | Reviewer's expected value reached, v4 | 41 / 56 (73%) | 9 / 14 (64%) |
-| Reviewer's expected value reached, **v5** | **41 / 56 (73%)** | 6 / 14 (43%) |
+| Reviewer's expected value reached, **v5** | **43 / 56 (77%)** | 6 / 14 (43%) |
 
 The v5 answers are new, and most round-2 misses are answers that now word a habitat
 differently (leaf litter rather than forest). One is a new, correct value the review file
 did not expect: *Entomobrya handschini* 3.62 mm, from its own treatment, where the reviewers
 had rejected a size belonging to *E. maroccana*. For habitat, the reviewers checked all 128
 species with habitat information in the second round.
+
+**Diet searched by hand for 35 species** (Matteo Montagna and Paola Costagliola, December
+2026, [`review_trophic_35species_2026-12.csv`](review_trophic_35species_2026-12.csv)): species
+for which v3/v4 found no diet, searched in Google Scholar and the catalogue's references. They
+found a diet for 12; 11 of those 12 references are not in PMC or PubMed, so SIBiLS cannot
+reach them. v5 agrees with them on 4, differs on 1 (*Desoria olivacea*: algae in the gut
+contents in v5, fungi in their reference) and has none for 7; for the 23 where they found
+nothing, v5 gives a diet for one (*Proisotoma minima*, "a primary decomposer that feeds on
+litter and some fungi"), which they have been asked to check.
+`python scripts/score_trophic_35species.py`
 
 **D10.3 benchmarks** ([kybele-d103-evaluation](https://github.com/steninidak/kybele-d103-evaluation)).
 All 288 questions were asked the way this pipeline asks them, and the value it stores is

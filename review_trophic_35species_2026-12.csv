@@ -1,0 +1,36 @@
+species,found_guild,evidence,reference,reference_in_pmc_or_pubmed
+Anurida granaria,NOTHING,,,
+Archisotoma pulchella,algivore|microbivore,indirect,https://doi.org/10.1371/journal.pone.0189645,PMC5730192
+Bilobella braunerae,NOTHING,,,
+Bourletiella viridescens,herbivore,direct,https://doi.org/10.1086/284881,no
+Ceratophysella cavicola,NOTHING,,,
+Choreutinula inermis,NOTHING,,,
+Desoria fennica,NOTHING,,,
+Desoria olivacea,fungivore,indirect,"Hågvar S & Hågvar EB (2011) Soil Organisms 83(2):187-209",no
+Desoria trispinata,fungivore,indirect,https://doi.org/10.1016/j.ejsobi.2024.103705,no
+Detriturus jubilarius,NOTHING,,,
+Deuteraphorura scotaria,detritivore,direct,"Popa I et al. (2019) Trav. Inst. Spéol. Émile Racovitza 58:65-78",no
+Deutonura gibbosa,NOTHING,,,
+Dicyrtomina ornata,NOTHING,,,
+Endonura gracilirostris,NOTHING,,,
+Entomobrya nivalis,fungivore,indirect,https://doi.org/10.1016/j.soilbio.2016.02.006,no
+Folsomia palaearctica,NOTHING,,,
+Friesea mirabilis,NOTHING,,,
+Hypogastrura concolor,NOTHING,,,
+Hypogastrura tullbergi,fungivore,indirect,https://doi.org/10.2307/3543348,no
+Isotomurus antennalis,NOTHING,,,
+Lepidocyrtus fimetarius,NOTHING,,,
+Megalothorax willemi,NOTHING,,,
+Orchesella bifasciata,algivore,indirect,https://doi.org/10.1134/S1067413616050064,no
+Orchesella spectabilis,NOTHING,,,
+Parisotoma agrelli,NOTHING,,,
+Proisotoma minima,NOTHING,,,
+Protaphorura pannonica,NOTHING,,,
+Protaphorura tricampata,fungivore,direct,https://doi.org/10.1016/j.pedobi.2007.10.002,no
+Pseudachorutes subcrassus,NOTHING,,,
+Pseudosinella alba,fungivore,indirect,https://doi.org/10.1007/s00374-003-0674-6,no
+Pygmarrhopalites pygmaeus,NOTHING,,,
+Scutisotoma armeriae,NOTHING,,,
+Sminthurinus concolor,detritivore|omnivore,direct,https://www.jstor.org/stable/3505666,no
+Superodontella gisini,NOTHING,,,
+Tomocerus minor,fungivore,indirect,https://www.jstor.org/stable/2389695,no
