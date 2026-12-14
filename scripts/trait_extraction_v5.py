@@ -266,7 +266,7 @@ def classify(sentence: str, target: str) -> dict:
 
 GUILD_KEYWORDS = {
     "fungivore":   ["fung", "hyphae", "hypha", "mycelium", "mycorrhiz", "spore", "yeast",
-                    "mold", "mould", "mushroom", "oomycete", "ergosterol", "mycophag"],
+                    r"\bmo(?:u)?lds?\b", r"\bmo(?:u)?ldy\b", "mushroom", "oomycete", "ergosterol", "mycophag"],
     "bacterivore": ["bacteri", "prokaryote", "archaea"],
     "microbivore": ["microbial feeder", "microbivor", "microorganism", "microbe",
                     "microbial communit"],
@@ -276,7 +276,7 @@ GUILD_KEYWORDS = {
                     "plant material", "leaf tissue", "root exudate"],
     "predator":    ["prey on", "preys on", "preying on", "predat", "hunt", "nematode",
                     "rotifer", "protozoa", "tardigrade", "enchytraeid"],
-    "detritivore": ["detritus", "decompos", "organic matter", "humus", "carrion",
+    "detritivore": ["detritus", "detritiv", "organic debris", "decompos", "organic matter", "humus", "carrion",
                     "dead plant", "dead wood", "decaying",
                     # litter as food, not as where it lives ("lives in leaf litter" is habitat)
                     r"(?:feed\w*|consum\w*|graz\w*|ingest\w*|eat\w*) (?:on |upon )?(?:\w+ ){0,3}"
@@ -291,7 +291,8 @@ _DIET_VERB = _any([
     r"\bfeed(?:s|ing)? (?:on|upon)\b", r"\bfeeds\b", r"\bdiet\b", r"\bconsum(?:e|es|ed|ption)\b",
     r"\bingest\w*\b", r"\bgraz(?:e|es|ed|ing)\b", r"\bgut content\w*\b", r"\bstable isotope\w*\b",
     r"\bfeeder\b", r"\btrophic (?:niche|level|position)\b", r"\bfood (?:source|resource)\w*\b",
-    r"\bnutrition\w*\b", r"\bfed\b", r"\bpredat\w*\b", r"\bprey\w*\b", r"\bmycophag\w*\b",
+    r"\bnutrition\w*\b", r"\bfed\b", r"\b\w+vorous\b", r"\b\w+phagous\b",
+    r"\bfeed(?:s|ing)? (?:\w+ ){1,2}(?:on|upon)\b", r"\bpredat\w*\b", r"\bprey\w*\b", r"\bmycophag\w*\b",
     r"\b(?:food|feeding|dietary) preferences?\b", r"\bpreference for\b",
 ])
 
@@ -300,7 +301,9 @@ _DIET_VERB = _any([
 # The fine labels extracted above are its subcategories. "omnivore" has no Potapov
 # equivalent and is left out of the level-1 column (it stays in the fine-label column).
 POTAPOV_GUILD = {
-    "herbivore": "Herbivores", "algivore": "Herbivores",
+    # Algae (diatoms, biofilm) count as Microbivores, as the curators assigned them in the
+    # v5 check (Agrenia bidenticulata, Desoria olivacea, December 2026).
+    "herbivore": "Herbivores", "algivore": "Microbivores",
     "fungivore": "Microbivores", "bacterivore": "Microbivores", "microbivore": "Microbivores",
     "detritivore": "Detritivores",
     "predator": "Carnivores",
@@ -326,9 +329,11 @@ def extract_trophic(answer: str, target: str) -> dict:
     if denied:
         notes.append("the sources contain no explicit statement about this species' diet")
 
+    own_name = re.compile(r"\*?\b(?:%s|%s\.)\s*%s\b\*?" % (
+        re.escape(target.split()[0]), re.escape(target[0]), re.escape(target.split()[-1])), re.I)
     for s in sentences(answer):
         c = classify(s, target)
-        guilds = _guilds_in(s)
+        guilds = _guilds_in(own_name.sub(" ", s))   # "moldavica" is not a mould
         if not guilds:
             continue
 
@@ -407,7 +412,7 @@ def extract_trophic(answer: str, target: str) -> dict:
 # ---------------------------------------------------------------------------
 
 _SIZE_RE = re.compile(
-    r'(\d+(?:[.,]\d+)?)\s*(?:(?:[-–—]|to)\s*(\d+(?:[.,]\d+)?)\s*)?'
+    r'(\d+(?:[.,]\d+)?)\s*(?:(?:[-‐‑‒–—−]|to)\s*(\d+(?:[.,]\d+)?)\s*)?'
     r'(mm|millimet(?:er|re)s?|µm|μm|um|microns?|micromet(?:er|re)s?)\b',
     re.I,
 )
@@ -731,6 +736,24 @@ def _micro_in(text: str) -> list[str]:
     return _hits(text, _MICRO_PAT)
 
 
+# A plant or substrate named in a habitat sentence is where the animal was, not what the
+# sentence is about: "collected from litter and soil under trees such as Betula costata"
+# (Supraphorura furcifera, curators' v5 check, December 2026).
+_SUBSTRATE_CUE = re.compile(
+    r"\b(?:under|beneath|among|on|in|of|from|with|near)\s+(?:\w+\s+){0,3}?"
+    r"(?:trees?|shrubs?|plants?|stands?|forests?|woods?|plantations?|leaves|litter|bark|roots?|"
+    r"stumps?|logs?|mosses|lichens?)?\s*(?:such as\s+|of\s+|\(?)?\*?$", re.I)
+
+
+_SUBSTRATE_LIST = re.compile(r"\b(?:such as|under|beneath|among|of)\b[^.;]{0,60}(?:\band|\bor|,)\s*\*?$", re.I)
+
+
+def _is_substrate_taxon(sentence: str, taxon: str) -> bool:
+    i = sentence.find(taxon.split()[0])
+    before = sentence[max(0, i - 80):i]
+    return i > 0 and bool(_SUBSTRATE_CUE.search(before[-60:]) or _SUBSTRATE_LIST.search(before))
+
+
 def extract_habitat(answer: str, target: str) -> dict:
     """Macrohabitat (EUNIS level 1) and microhabitat, from ecological statements only."""
     macro: list[str] = []
@@ -759,8 +782,9 @@ def extract_habitat(answer: str, target: str) -> dict:
             continue
 
         reason = None
-        if c["other_taxa"] and not c["on_target"]:
-            reason = f"habitat statement concerns {c['other_taxa'][0]}, not the target species"
+        subjects = [t for t in c["other_taxa"] if not _is_substrate_taxon(s, t)]
+        if subjects and not c["on_target"]:
+            reason = f"habitat statement concerns {subjects[0]}, not the target species"
         elif c["absence"] or c["hedged"]:
             reason = "no explicit habitat description in the sources; value inferred"
         elif c["experimental"]:

@@ -60,13 +60,13 @@ with no other taxon after it. Sizes of a head, furca or claw and of juveniles ar
 
 **Claims checked against the source (P7).** Each diet and habitat value is looked up in the
 documents its answer cites, fetched again from SIBiLS. A value not found near the species
-there moves to the indirect column with a note (7 diets, 37 habitats). It catches, for
+there moves to the indirect column with a note (7 diets, 40 habitats). It catches, for
 example, a habitat the answer took from another species' treatment (*Bilobella braunerae*).
 
 **Two readers for diet (P24).** The diet is also read by the extractive reader on the same
 documents. `trophic_guild_agreed` keeps the guilds both readers name, and
 [`results/trophic_readers_disagree_v5.csv`](results/trophic_readers_disagree_v5.csv) lists the
-42 species where they differ, for review. On the 88 D10.3 diet questions this raises the
+41 species where they differ, for review. On the 88 D10.3 diet questions this raises the
 share of diet labels in the gold from 53% to 72% but answers 52 questions instead of 74, at
 the same per-question accuracy (81%), so it is offered as a column, not as the stored diet.
 
@@ -165,6 +165,7 @@ New in v5:
 |---|---|
 | `trophic_guild_agreed` | Guilds named by both the generative and the extractive reader on the same documents (P24) |
 | `trophic_extractive_labels`, `trophic_readers` | What the extractive reader found, and `agree`, `partly agree`, `generative only`, `extractive only` or `neither` |
+| `body_size_best_mm`, `body_size_best_source` | The size to use: the species' own Plazi treatment where it disagrees with a QA value read from PMC or Medline, else the QA value, else the treatment's (45 species) |
 | `plazi_body_size_mm`, `plazi_body_size_evidence` | Body size read from the species' own Plazi treatment, and the sentence it came from (P8) |
 | `plazi_type_locality`, `plazi_type_locality_source` | Type locality, from a "Type locality" section or the holotype line |
 | `plazi_habitat_eunis`, `plazi_microhabitat`, `plazi_habitat_evidence` | Habitat from the treatment's ecology and material sections |
@@ -204,12 +205,12 @@ compared.
 
 | | v2 | v3 | v4 | **v5** | v5 indirect |
 |---|---:|---:|---:|---:|---:|
-| Trophic guild | 40 | 15 | 15 | **35** | 82 |
-| Trophic guild, both readers agree | | | | **22** | |
+| Trophic guild | 40 | 15 | 15 | **36** | 82 |
+| Trophic guild, both readers agree | | | | **23** | |
 | Body size (QA) | 27 | 15 | 14 | **40** | |
 | Body size (Plazi treatment) | | | | **32** | |
-| Habitat, EUNIS macrohabitat | | | 106 | **169** | 67 |
-| Habitat, microhabitat | | | 106 | **176** | 68 |
+| Habitat, EUNIS macrohabitat | | | 106 | **174** | 57 |
+| Habitat, microhabitat | | | 106 | **182** | 56 |
 | Type locality (Plazi treatment) | | | | **80** | |
 | NCBI taxid, species level (verified) | | | **234** | |
 | NCBI taxid, genus fallback (verified) | | | **88** | |
@@ -219,7 +220,7 @@ v3 and v4 were lower than v2 because the reviewers rejected 68% of v2 trophic gu
 of v2 body sizes. v5 recovers values with the same rules, from better answers: whole
 documents read, the answer that states the trait kept, and body size read where it is
 written. Body size is known for 45 species from either source; where both give one (27
-species) they are identical for 23.
+species) they are identical for 24.
 
 Specimen metadata, newly included: life stage for 281 species, field habitat and
 coordinates for all 330, collection year range for 320.
@@ -241,6 +242,25 @@ differently (leaf litter rather than forest). One is a new, correct value the re
 did not expect: *Entomobrya handschini* 3.62 mm, from its own treatment, where the reviewers
 had rejected a size belonging to *E. maroccana*. For habitat, the reviewers checked all 128
 species with habitat information in the second round.
+
+**The curators' check of v5.0.1** (Matteo Montagna and Paola Costagliola, 11 December 2026,
+[`review_check_v5_2026-12.csv`](review_check_v5_2026-12.csv)): 33 species, each trait judged
+against the sources. This is the first precision figure on values no earlier review saw.
+
+| | Right | Partly | Wrong | Judged |
+|---|---:|---:|---:|---:|
+| Trophic guild | 16 (80%) | 3 | 1 | 20 |
+| Body size | 20 (95%) | | 1 | 21 |
+| Habitat | 27 (82%) | 5 | 1 | 33 |
+
+v5.1.0 fixes 7 of the 12 values they flagged, and changes none of those they judged right
+(`python scripts/score_check_v5.py`): diatoms and biofilm count as Microbivores at Potapov
+level 1, as they assigned them; the fungus keyword "mold" no longer matches inside a name
+(*Neanura moldavica*); "is fungivorous and detritivorous" is read as a diet; a plant named as
+where the animal was ("under trees such as *Betula costata*") is not taken for the subject of
+the sentence; and `body_size_best_mm` prefers the species' own treatment to a paper's figure
+caption (*Neelus koseli*). The five still open are habitats the QA answer itself words
+differently from the sources (a grassland it does not name, a "rotten wood" they reject).
 
 **Diet searched by hand for 35 species** (Matteo Montagna and Paola Costagliola, December
 2026, [`review_trophic_35species_2026-12.csv`](review_trophic_35species_2026-12.csv)): species
@@ -270,8 +290,8 @@ that question's gold document (*Folsomia candida* eating fungi). Runs and scores
 [`scripts/score_pipeline_on_d103.py`](scripts/score_pipeline_on_d103.py),
 [`scripts/evaluate_d103_actions.py`](scripts/evaluate_d103_actions.py) (P7, P8, P24).
 
-**BOLD field habitat (P10).** 104 of 242 v5 habitat classes are confirmed by a BOLD record of
-the same species (43%), and 84 of 118 species have at least one class confirmed (71%). This
+**BOLD field habitat (P10).** 110 of 265 v5 habitat classes are confirmed by a BOLD record of
+the same species (42%), and 89 of 123 species have at least one class confirmed (72%). This
 is a lower bound on precision: BOLD records only where the barcoded specimens were caught,
 and most unconfirmed classes come from regional checklists listing every land-use type.
 [`results/habitat_vs_bold_v5.csv`](results/habitat_vs_bold_v5.csv)
@@ -359,7 +379,7 @@ Read the QA answer and follow the source IDs before relying on any value.
 - **Genus-level remarks.** A diet stated for a genus or subfamily can still be read as the
   species' own when the answer words it as such (*Mesaphorura krausbaueri*). In the genus
   table, *Podura*'s "predator" rests on an answer that inverts who preys on whom.
-- **Body size** comes from two sources that mostly agree (23 of 27); a treatment can give a
+- **Body size** comes from two sources that mostly agree (24 of 27); a treatment can give a
   redescription's range rather than the original description's.
 - **Habitat is multi-label and keyword-derived.** Categories resting only on a general term
   ("coastal", "marine") rather than an ecological descriptor are routed to `habitat_indirect`.

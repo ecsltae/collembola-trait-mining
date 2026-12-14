@@ -49,6 +49,8 @@ FIELDS = [
     # body size
     "body_size_mm", "body_size_indirect_mm", "body_size_note",
     "body_size_n_docs", "body_size_sources", "body_size_qa_answer", "body_size_answer_collection",
+    # the size to use: QA or the species' own Plazi treatment (see best_body_size)
+    "body_size_best_mm", "body_size_best_source",
     # habitat: EUNIS level-1 macrohabitat and microhabitat are separate axes
     "habitat_eunis", "habitat_eunis_indirect", "microhabitat", "microhabitat_indirect",
     "habitat_evidence_type", "habitat_note",
@@ -108,6 +110,19 @@ def load_bold(path: str) -> dict[str, dict]:
                 row[out] = uniq(vals)
         result[sp] = row
     return result
+
+
+def best_body_size(row: dict) -> tuple[str, str]:
+    """The species' own Plazi treatment wins over a QA value read from PMC or Medline (a
+    paper's figure caption gave Neelus koseli 0.6 mm where its treatment says 0.9-1.0 mm,
+    curators' v5 check); a QA value read from a Plazi treatment is kept; else whichever
+    exists (Entomobrya multifasciata, Ceratophysella stachi have only the Plazi value)."""
+    qa, pl = row.get("body_size_mm", ""), row.get("plazi_body_size_mm", "")
+    if qa and pl and qa != pl and row.get("body_size_answer_collection") != "plazi":
+        return pl, "plazi_treatment"
+    if qa:
+        return qa, "qa"
+    return (pl, "plazi_treatment") if pl else ("", "")
 
 
 def main() -> None:
@@ -225,6 +240,7 @@ def main() -> None:
                       "ncbi_family", "family_conflict_bold_ncbi"):
                 row[k] = vt[k]
         row.update({k: (plazi.get(sp) or {}).get(k, "") for k in FIELDS if k.startswith("plazi_")})
+        row["body_size_best_mm"], row["body_size_best_source"] = best_body_size(row)
         row.update({k: "" for k in FIELDS if k.startswith("bold_")})
         row.update(bold.get(sp, {}))
         rows.append(row)
@@ -253,6 +269,7 @@ def main() -> None:
         print(f"{label:22}{n(prim):>9}{n(ind):>10}")
     print(f"{'diet, both readers':22}{n('trophic_guild_agreed'):>9}   (P24; {len(review)} to review)")
     print(f"{'Plazi body size':22}{n('plazi_body_size_mm'):>9}   (P8)")
+    print(f"{'body size, best':22}{n('body_size_best_mm'):>9}")
     print(f"{'Plazi type locality':22}{n('plazi_type_locality'):>9}")
     print(f"{'Plazi habitat':22}{n('plazi_habitat_eunis'):>9}")
     print(f"\n{'taxid resolved':22}{n('ncbi_taxid'):>9}")
