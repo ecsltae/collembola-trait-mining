@@ -1,0 +1,42 @@
+species,generative,extractive,manual_assignment
+Allacma fusca,,algivore,Algivore
+Anurida maritima,algivore|fungivore|bacterivore|detritivore,algivore|fungivore,Algivore (indirect) + Detritivore
+Archisotoma pulchella,algivore,,Algivore
+Bilobella aurantiaca,,herbivore,Nothing
+Ceratophysella denticulata,algivore|bacterivore|microbivore,fungivore|bacterivore,Algivore
+Ceratophysella sigillata,,predator,Nothing
+Ceratophysella stachi,,herbivore,Nothing
+Cyphoderus albinus,,microbivore|detritivore,Detritivore
+Desoria olivacea,algivore,,Microbivore
+Dicyrtoma fusca,,predator,It’s not certain and the information was took by the bibliography of one of the paper reported in the qa assignment
+Entomobrya nivalis,fungivore|bacterivore,,Nothing
+Folsomia fimetaria,fungivore,,Fungivore
+Folsomia spinosa,,fungivore,Nothing
+Folsomides angularis,,herbivore,Nothing
+Hypogastrura vernalis,,herbivore,Nothing
+Hypogastrura viatica,bacterivore|algivore|detritivore,,Bacterivore + Algivore
+Isotoma viridis,fungivore|algivore|omnivore|predator,predator,Fungivore + microbivore + predator + detritivore
+Isotomiella minor,fungivore,bacterivore,Fungivore
+Isotomurus maculatus,herbivore|detritivore|microbivore,,Herbivore + detritivore + microbivore
+Isotomurus palustris,,predator,Predator
+Lepidocyrtus cyaneus,fungivore|bacterivore,detritivore|fungivore,Fungivore + bacterivore
+Lepidocyrtus lignorum,,fungivore,Fungivore
+Mesaphorura krausbaueri,,fungivore,Fungivore
+Orchesella cincta,algivore|detritivore|fungivore|bacterivore,algivore,Algivore + bacterivore + herbivore
+Orchesella villosa,herbivore,detritivore|fungivore,Herbivore
+Paratullbergia callipygos,fungivore|detritivore,fungivore,Nothing
+Parisotoma notabilis,predator|fungivore|bacterivore|omnivore,detritivore,Bacterivore + fungivore + predator
+Protaphorura armata,bacterivore,herbivore|fungivore,Bacterivore + fungivore
+Protaphorura fimata,,herbivore|fungivore,Fungivore + herbivore
+Pseudachorutes palmiensis,,herbivore,Herbivore
+Pseudisotoma sensibilis,,detritivore,Fungivore
+Pseudosinella alba,fungivore,,Nothing
+Sminthurides aquaticus,,bacterivore|algivore,Bacterivore (experimental)
+Sminthurinus concolor,,herbivore,Nothing
+Stenaphorura denisi,microbivore|detritivore,microbivore,Microbivore + detritivore
+Tetrodontophora bielanensis,fungivore,predator,Fungivore
+Tomocerus vulgaris,fungivore|herbivore,fungivore|bacterivore|algivore,Fungivore + bacterivore + herbivore (all for the genus not for the species)
+Vertagopus pseudocinereus,fungivore,,Fungivores
+Xenylla brevisimilis,,herbivore,Nothing
+Xenylla maritima,,herbivore,Nothing
+Xenylla mediterranea,,herbivore,Nothing

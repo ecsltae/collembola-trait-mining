@@ -69,6 +69,13 @@ documents. `trophic_guild_agreed` keeps the guilds both readers name, and
 41 species where they differ, for review. On the 88 D10.3 diet questions this raises the
 share of diet labels in the gold from 53% to 72% but answers 52 questions instead of 74, at
 the same per-question accuracy (81%), so it is offered as a column, not as the stored diet.
+The curators then assigned by hand, from the references v5 cites, the diet of those 41
+species ([`review_readers_disagree_2026-12.csv`](review_readers_disagree_2026-12.csv),
+`python scripts/score_readers_disagree.py`). On the 39 they could judge, the generative
+reader's value was right 16 times out of 20, the extractive reader's 14 out of 31 (it also gave
+a value to 11 of the 13 species whose references hold none), and the guilds both name 5 out
+of 7. When the readers disagree, the generative reader is the one to trust, which is how the
+stored diet is chosen; `trophic_guild_agreed` adds nothing and is kept for information only.
 
 **Plazi treatments mined directly (P8).** [`scripts/mine_plazi_treatments.py`](scripts/mine_plazi_treatments.py)
 reads the species' own Plazi treatments by their section headings, with no QA model: body
